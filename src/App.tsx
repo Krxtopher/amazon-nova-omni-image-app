@@ -25,34 +25,13 @@ import { toast } from 'sonner';
 import './App.css';
 
 /**
- * Initialize Bedrock service with credentials
- * Requirements: 10.3
- * 
- * Note: In a production application, credentials should be obtained from:
- * - AWS Cognito Identity Pool
- * - AWS Amplify
- * - Environment variables (for server-side)
- * 
- * For this demo, we're using a placeholder configuration.
- * You'll need to configure proper AWS credentials before using the app.
+ * Initialize Bedrock service
+ * All Bedrock interactions go through authenticated Lambda functions via AmplifyLambdaService
  */
 function createBedrockService(): BedrockImageService {
-  // TODO: Replace with actual credential configuration
-  // Example using Cognito Identity Pool:
-  // import { fromCognitoIdentityPool } from '@aws-sdk/credential-providers';
-  // 
-  // const credentials = fromCognitoIdentityPool({
-  //     clientConfig: { region: 'us-east-1' },
-  //     identityPoolId: 'YOUR_IDENTITY_POOL_ID',
-  // });
-
-  return new BedrockImageService({
-    region: import.meta.env.VITE_AWS_REGION || 'us-east-1',
-    credentials: {
-      accessKeyId: import.meta.env.VITE_AWS_ACCESS_KEY_ID || '',
-      secretAccessKey: import.meta.env.VITE_AWS_SECRET_ACCESS_KEY || '',
-    }
-  });
+  // BedrockImageService delegates all calls to AmplifyLambdaService (Lambda functions)
+  // No direct AWS credentials needed — auth is handled by Amplify/Cognito
+  return new BedrockImageService();
 }
 
 /**
@@ -297,12 +276,12 @@ function App() {
           >
             {({ signOut, user }) => (
               <AuthProvider value={{ signOut, userEmail: user?.signInDetails?.loginId }}>
-              <BedrockServiceProvider service={bedrockService}>
-                <div className="min-h-screen bg-background">
-                  <AppContent />
-                </div>
-                <Toaster />
-              </BedrockServiceProvider>
+                <BedrockServiceProvider service={bedrockService}>
+                  <div className="min-h-screen bg-background">
+                    <AppContent />
+                  </div>
+                  <Toaster />
+                </BedrockServiceProvider>
               </AuthProvider>
             )}
           </Authenticator>

@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BedrockImageService } from './BedrockImageService';
-import type { AwsCredentialIdentity } from '@aws-sdk/types';
 import type { GenerationRequest } from '../types';
 
 describe('BedrockImageService', () => {
-    const mockCredentials: AwsCredentialIdentity = {
+    const mockCredentials = {
         accessKeyId: 'test-access-key',
         secretAccessKey: 'test-secret-key',
     };

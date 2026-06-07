@@ -4,10 +4,6 @@
 
 export { BedrockImageService } from './BedrockImageService';
 export { amplifyLambdaService, AmplifyLambdaService } from './AmplifyLambdaService';
-export { StreamingPromptEnhancementService } from './StreamingPromptEnhancementService';
-export type { StreamingServiceConfig } from './StreamingPromptEnhancementService';
-export { PromptEnhancementService } from './PromptEnhancementService';
-export type { ServiceConfig } from './PromptEnhancementService';
 export { binaryStorageService } from './BinaryStorageService';
 export type { BinaryStorageService } from './BinaryStorageService';
 export { AmplifyDataService, amplifyDataService } from './AmplifyDataService';

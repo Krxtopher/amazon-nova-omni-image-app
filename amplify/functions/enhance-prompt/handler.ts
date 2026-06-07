@@ -3,6 +3,7 @@ import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 
 interface PromptEnhancementRequest {
     prompt: string;
+    systemPrompt?: string;
     persona?: {
         name: string;
         description: string;
@@ -128,17 +129,28 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
             region: process.env.BEDROCK_REGION || 'us-east-1'
         });
 
-        // Build the enhancement prompt
-        let enhancementPrompt = requestBody.prompt;
+        // Determine the system prompt to use:
+        // 1. Client-provided systemPrompt (from personaService.getSystemPrompt) takes priority
+        // 2. Legacy persona.promptTemplate support as fallback
+        // 3. Default generic enhancement prompt
+        let systemPrompt: string;
 
-        // If a persona is provided, apply the persona template
-        if (requestBody.persona && requestBody.persona.promptTemplate) {
-            // Replace placeholder in persona template with the user's prompt
-            enhancementPrompt = requestBody.persona.promptTemplate.replace('{prompt}', requestBody.prompt);
-        }
+        if (requestBody.systemPrompt) {
+            // Client already built the full system prompt from the persona
+            systemPrompt = requestBody.systemPrompt;
+        } else if (requestBody.persona && requestBody.persona.promptTemplate) {
+            // Legacy path: build system prompt from persona template
+            systemPrompt = `Your task is to take a user's image generation prompt and enhance it while preserving the original intent. People describe you as follows:
 
-        // System prompt for enhancement
-        const systemPrompt = `You are an expert prompt engineer specializing in image generation prompts. Your task is to enhance user prompts to create more detailed, vivid, and effective prompts for AI image generation.
+${requestBody.persona.promptTemplate}
+
+Additional Requirements:
+- The prompt must start with "Create an image of..."
+- Details about the visual style or medium should appear early in the prompt
+- Return only the enhanced prompt with no header or formatting`;
+        } else {
+            // No persona — use a generic enhancement prompt
+            systemPrompt = `You are an expert prompt engineer specializing in image generation prompts. Your task is to enhance user prompts to create more detailed, vivid, and effective prompts for AI image generation.
 
 Guidelines:
 - Preserve the core intent and subject matter of the original prompt
@@ -149,10 +161,9 @@ Guidelines:
 - Keep the enhanced prompt concise but detailed (aim for 1-3 sentences)
 - Do not change the fundamental subject or concept
 - Return only the enhanced prompt, no explanations or additional text`;
+        }
 
-        const userPrompt = `Original prompt: "${enhancementPrompt}"
-
-Enhanced prompt:`;
+        const userPrompt = requestBody.prompt;
 
         // Build Converse API command
         const modelId = 'us.amazon.nova-2-lite-v1:0';

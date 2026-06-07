@@ -128,17 +128,23 @@ export class AmplifyLambdaService {
      */
     async enhancePrompt(
         prompt: string,
+        systemPrompt?: string,
         persona?: { name: string; description: string; promptTemplate: string }
     ): Promise<{ enhancedPrompt: string; originalPrompt: string }> {
         try {
-            const payload = {
-                prompt,
-                persona: persona ? {
+            const payload: any = { prompt };
+
+            if (systemPrompt) {
+                payload.systemPrompt = systemPrompt;
+            }
+
+            if (persona) {
+                payload.persona = {
                     name: persona.name,
                     description: persona.description,
                     promptTemplate: persona.promptTemplate
-                } : undefined
-            };
+                };
+            }
 
             const response = await this.callLambdaFunction<{
                 enhancedPrompt: string;

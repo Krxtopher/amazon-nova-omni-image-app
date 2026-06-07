@@ -6,8 +6,7 @@ import { useImageStore } from '@/stores/imageStore';
 import { useUIStore, useEditSourceStore } from '@/stores/uiStore';
 
 import { BedrockImageService, ASPECT_RATIO_DIMENSIONS } from '@/services/BedrockImageService';
-import { StreamingPromptEnhancementService } from '@/services/StreamingPromptEnhancementService';
-import { PromptEnhancementService } from '@/services/PromptEnhancementService';
+import { amplifyLambdaService } from '@/services/AmplifyLambdaService';
 import { personaService } from '@/services/personaService';
 import type { AspectRatio, EditSource, GeneratedImage } from '@/types';
 import { X, Plus, Send, Dice5 } from 'lucide-react';
@@ -89,11 +88,6 @@ export function PromptInputArea({ bedrockService, onError: _onError, onSuccess, 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const inputBarRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<any>(null);
-    const streamingServiceRef = useRef<StreamingPromptEnhancementService | null>(null);
-    const nonStreamingServiceRef = useRef<PromptEnhancementService | null>(null);
-
-    // Configuration for which service to use (can be made configurable via env var or UI)
-    const useStreamingEnhancement = import.meta.env.VITE_USE_STREAMING_ENHANCEMENT !== 'false';
 
 
 
@@ -111,48 +105,6 @@ export function PromptInputArea({ bedrockService, onError: _onError, onSuccess, 
     } = useUIStore();
 
     const { editSource, setEditSource, clearEditSource } = useEditSourceStore();
-
-    // Initialize streaming and non-streaming services
-    useEffect(() => {
-        const initializeServices = async () => {
-            try {
-                // Get AWS credentials from environment
-                const region = import.meta.env.VITE_AWS_REGION || 'us-east-1';
-                const accessKeyId = import.meta.env.VITE_AWS_ACCESS_KEY_ID || '';
-                const secretAccessKey = import.meta.env.VITE_AWS_SECRET_ACCESS_KEY || '';
-
-                if (accessKeyId && secretAccessKey) {
-                    const credentials = {
-                        accessKeyId,
-                        secretAccessKey
-                    };
-
-                    // Initialize streaming service
-                    streamingServiceRef.current = new StreamingPromptEnhancementService({
-                        region,
-                        credentials
-                    });
-
-                    // Initialize non-streaming service
-                    nonStreamingServiceRef.current = new PromptEnhancementService({
-                        region,
-                        credentials
-                    });
-                }
-            } catch (error) {
-                console.warn('Failed to initialize enhancement services:', error);
-            }
-        };
-
-        initializeServices();
-
-        return () => {
-            // Cleanup streaming service on unmount
-            if (streamingServiceRef.current) {
-                streamingServiceRef.current.cancelStreaming();
-            }
-        };
-    }, []);
 
 
 
@@ -324,33 +276,14 @@ export function PromptInputArea({ bedrockService, onError: _onError, onSuccess, 
                         }
                     }
                 } else if (selectedPromptEnhancement !== 'off') {
-                    // Step 1: Enhance the prompt if persona is enabled and we're not skipping
+                    // Step 1: Enhance the prompt via Lambda if persona is enabled and we're not skipping
                     try {
-                        if (useStreamingEnhancement && streamingServiceRef.current) {
-                            // Use streaming enhancement with promise-based wrapper
-                            enhancedPrompt = await new Promise<string>((resolve) => {
-                                streamingServiceRef.current!.enhancePromptStreaming(
-                                    prompt,
-                                    selectedPromptEnhancement,
-                                    () => {
-                                        // Accumulate tokens but don't update UI here since we're in generation flow
-                                    },
-                                    (finalText: string) => {
-                                        resolve(finalText);
-                                    },
-                                    (error: string) => {
-                                        console.warn('Streaming enhancement failed, using original prompt:', error);
-                                        resolve(prompt); // Fallback to original prompt
-                                    }
-                                );
-                            });
-                        } else if (nonStreamingServiceRef.current) {
-                            // Use non-streaming enhancement
-                            enhancedPrompt = await nonStreamingServiceRef.current.enhancePrompt(
-                                prompt,
-                                selectedPromptEnhancement
-                            );
-                        }
+                        const systemPrompt = await personaService.getSystemPrompt(selectedPromptEnhancement);
+                        const result = await amplifyLambdaService.enhancePrompt(
+                            prompt,
+                            systemPrompt || undefined
+                        );
+                        enhancedPrompt = result.enhancedPrompt;
 
                         // Store the enhanced prompt
                         updateImage(placeholderId, {
